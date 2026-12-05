@@ -21,6 +21,18 @@ javac -d out src/com/mandelbrot/*.java
 java -cp out com.mandelbrot.Main
 ```
 
+## Aplicacion Rust
+
+La implementacion Rust esta en `mandel-rust/` y se ejecuta por separado de la
+aplicacion Java. Requiere Rust y Cargo:
+
+```powershell
+cd mandel-rust
+cargo run --release
+```
+
+Consulta `mandel-rust/README.md` para los motores de calculo y controles.
+
 ## Controles
 
 | Acción | Control |

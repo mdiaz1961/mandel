@@ -1,0 +1,9 @@
+[package]
+name = "mandel-rust"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+eframe = "0.31"
+rayon = "1.10"
+wgpu = "24.0.5"
