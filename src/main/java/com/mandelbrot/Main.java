@@ -1,8 +1,5 @@
 package com.mandelbrot;
 
-import java.awt.GraphicsDevice;
-import java.awt.GraphicsEnvironment;
-
 import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
 import javax.swing.WindowConstants;
@@ -41,8 +38,6 @@ public class Main {
 
         ExplorerPanel explorerPanel = new ExplorerPanel();
         frame.setContentPane(explorerPanel);
-
-        GraphicsDevice screen = GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice();
 
         frame.setExtendedState(JFrame.MAXIMIZED_BOTH);
         frame.setVisible(true);

@@ -15,8 +15,6 @@ import java.awt.event.MouseEvent;
 import java.awt.event.MouseMotionAdapter;
 import java.awt.event.MouseWheelEvent;
 import java.awt.image.BufferedImage;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -647,53 +645,53 @@ public class FractalViewPanel extends JPanel {
             calculator.setJuliaConstant(jr, ji);
 
             if (panFirst) {
-                // ── Fase 1: mover solo x,y con escala inicial ─────────────────
-                for (int i = 1; i <= panFrames; i++) {
-                    if (Thread.currentThread().isInterrupted()) return;
-                    long frameStart = System.currentTimeMillis();
-                    double et = smoothStep((double) i / panFrames);
-                    double cx = startCX + (targetCX - startCX) * et;
-                    double cy = startCY + (targetCY - startCY) * et;
-                    if (!paintFrame(cx, cy, startScale)) return;
-                    throttle(frameStart, frameMs);
-                }
-                // ── Fase 2: zoom en el destino x,y ───────────────────────────
-                for (int i = 1; i <= zoomFrames; i++) {
-                    if (Thread.currentThread().isInterrupted()) return;
-                    long frameStart = System.currentTimeMillis();
-                    double et = smoothStep((double) i / zoomFrames);
-                    double sc = Math.exp(logStart + (logEnd - logStart) * et);
-                    if (!paintFrame(targetCX, targetCY, sc)) return;
-                    throttle(frameStart, frameMs);
-                }
+                if (!animatePanPhase(panFrames, startCX, startCY, targetCX, targetCY, startScale, frameMs)) return;
+                if (!animateZoomPhase(zoomFrames, targetCX, targetCY, logStart, logEnd, frameMs)) return;
             } else {
-                // ── Fase 1: zoom en la posición inicial ───────────────────────
-                for (int i = 1; i <= zoomFrames; i++) {
-                    if (Thread.currentThread().isInterrupted()) return;
-                    long frameStart = System.currentTimeMillis();
-                    double et = smoothStep((double) i / zoomFrames);
-                    double sc = Math.exp(logStart + (logEnd - logStart) * et);
-                    if (!paintFrame(startCX, startCY, sc)) return;
-                    throttle(frameStart, frameMs);
-                }
-                // ── Fase 2: mover x,y con escala destino ─────────────────────
-                for (int i = 1; i <= panFrames; i++) {
-                    if (Thread.currentThread().isInterrupted()) return;
-                    long frameStart = System.currentTimeMillis();
-                    double et = smoothStep((double) i / panFrames);
-                    double cx = startCX + (targetCX - startCX) * et;
-                    double cy = startCY + (targetCY - startCY) * et;
-                    if (!paintFrame(cx, cy, targetScale)) return;
-                    throttle(frameStart, frameMs);
-                }
+                if (!animateZoomPhase(zoomFrames, startCX, startCY, logStart, logEnd, frameMs)) return;
+                if (!animatePanPhase(panFrames, startCX, startCY, targetCX, targetCY, targetScale, frameMs)) return;
             }
 
             // ── Render final de alta calidad ───────────────────────────────────
             SwingUtilities.invokeLater(() -> {
-                viewState.set(targetCX, targetCY, targetScale);
+                // viewState.set(targetCX, targetCY, targetScale);
                 requestRender();
             });
         });
+    }
+
+    private boolean animatePanPhase(int frames,
+                                    double startCX, double startCY,
+                                    double targetCX, double targetCY,
+                                    double scale,
+                                    long frameMs) {
+        for (int i = 1; i <= frames; i++) {
+            if (Thread.currentThread().isInterrupted()) return false;
+            long frameStart = System.currentTimeMillis();
+            double et = smoothStep((double) i / frames);
+            double cx = startCX + (targetCX - startCX) * et;
+            double cy = startCY + (targetCY - startCY) * et;
+            if (!paintFrame(cx, cy, scale)) return false;
+            throttle(frameStart, frameMs);
+        }
+        return true;
+    }
+
+    private boolean animateZoomPhase(int frames,
+                                     double cx,
+                                     double cy,
+                                     double logStart,
+                                     double logEnd,
+                                     long frameMs) {
+        for (int i = 1; i <= frames; i++) {
+            if (Thread.currentThread().isInterrupted()) return false;
+            long frameStart = System.currentTimeMillis();
+            double et = smoothStep((double) i / frames);
+            double sc = Math.exp(logStart + (logEnd - logStart) * et);
+            if (!paintFrame(cx, cy, sc)) return false;
+            throttle(frameStart, frameMs);
+        }
+        return true;
     }
 
     /** Calcula y pinta un frame; retorna {@code false} si se interrumpió. */
