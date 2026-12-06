@@ -37,6 +37,18 @@ cargo fmt --check
 cargo test
 ```
 
+Para comparar el rendimiento de todos los motores en una region profunda y
+mostrar los resultados en la terminal:
+
+```powershell
+cargo test --release renderer::tests::deep_region_backend_benchmark -- --ignored --nocapture
+```
+
+El benchmark usa la misma imagen de 640x480 y 2000 iteraciones por motor,
+realiza un calentamiento y tres renders medidos. Muestra la mediana en
+milisegundos, megapixeles por segundo, velocidad respecto a CPU y el motor
+efectivo si hubo fallback.
+
 El programa abre una ventana maximizada titulada **Conjunto de Mandelbrot**.
 El motor inicial es GPU f64; si el hardware no lo admite, el render usa CPU
 f64 e informa el fallback en la barra superior.
@@ -401,6 +413,10 @@ generacion. El tiempo real por fotograma depende del motor y del hardware.
 
 ## 11. Pruebas incluidas
 
+Las pruebas estan separadas por modulo en `src/tests/`; cada archivo se
+declara como submodulo de su componente para conservar el acceso a sus
+detalles privados.
+
 Las pruebas unitarias verifican, entre otras cosas:
 
 - La vista inicial y que el zoom conserve la coordenada bajo el cursor.
@@ -421,3 +437,7 @@ disponible en el equipo. Para validar el proyecto en cualquier maquina:
 cargo fmt --check
 cargo test
 ```
+
+El benchmark de rendimiento esta ignorado en la ejecucion normal porque sus
+tiempos dependen del hardware. Se ejecuta manualmente con el comando de la
+seccion 2.

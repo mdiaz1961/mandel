@@ -24,7 +24,6 @@ use crate::{
 
 const ZOOM_FACTOR: f64 = 0.85;
 const ANIMATION_PREVIEW_MAX_SIZE: usize = 480;
-const ITERATION_RENDER_DEBOUNCE: Duration = Duration::from_millis(250);
 
 /// Aplicacion egui que administra los paneles y comparte preferencias de color.
 pub(crate) struct MandelbrotApp {
@@ -36,6 +35,7 @@ pub(crate) struct MandelbrotApp {
     palette: Palette,
     backend: CalculatorBackend,
     max_iterations: u32,
+    iteration_edit_pending: bool,
     backend_status: String,
     render_tx: Sender<RenderResult>,
     render_rx: Receiver<RenderResult>,
@@ -54,6 +54,7 @@ impl Default for MandelbrotApp {
             palette: Palette::Basico,
             backend: CalculatorBackend::Gpu64,
             max_iterations: MAX_ITERATIONS,
+            iteration_edit_pending: false,
             backend_status: "GPU f64 aun no inicializada".to_owned(),
             render_tx,
             render_rx,
@@ -391,19 +392,19 @@ impl MandelbrotApp {
 
                 ui.menu_button(format!("Iteraciones: {}", self.max_iterations), |ui| {
                     ui.label("Maximo de iteraciones para todos los motores");
-                    let changed = ui
-                        .add(
-                            egui::DragValue::new(&mut self.max_iterations)
-                                .range(1..=MAX_ITERATION_LIMIT)
-                                .speed(100.0)
-                                .suffix(" iteraciones"),
-                        )
-                        .changed();
-                    if changed {
+                    let response = ui.add(
+                        egui::DragValue::new(&mut self.max_iterations)
+                            .range(1..=MAX_ITERATION_LIMIT)
+                            .speed(100.0)
+                            .suffix(" iteraciones"),
+                    );
+                    self.iteration_edit_pending |= response.changed();
+                    if self.iteration_edit_pending && response.lost_focus() {
+                        self.iteration_edit_pending = false;
                         self.mandelbrot
-                            .schedule_render(ITERATION_RENDER_DEBOUNCE);
+                            .schedule_render(Duration::ZERO);
                         if self.julia_visible {
-                            self.julia.schedule_render(ITERATION_RENDER_DEBOUNCE);
+                            self.julia.schedule_render(Duration::ZERO);
                         }
                     }
                 });
@@ -761,13 +762,5 @@ fn draw_hourglass(ui: &mut egui::Ui) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn animation_preview_preserves_aspect_ratio_and_caps_large_images() {
-        let size = animation_preview_size([1920, 1080]);
-        assert_eq!(size, [480, 270]);
-        assert_eq!(animation_preview_size([400, 300]), [400, 300]);
-    }
-}
+#[path = "tests/app.rs"]
+mod tests;

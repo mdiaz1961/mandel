@@ -267,3 +267,7 @@ fn render_cpu(
         expected_generation,
     )
 }
+
+#[cfg(test)]
+#[path = "tests/renderer.rs"]
+mod tests;
