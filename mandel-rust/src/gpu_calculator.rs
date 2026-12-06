@@ -138,10 +138,9 @@ impl GpuCalculator {
         if width == 0 || height == 0 {
             return Err("el tamano de imagen no puede ser cero".to_owned());
         }
-        let coordinate_magnitude = view
-            .center_x
+        let coordinate_magnitude = (view.center_x + view.center_x_low)
             .abs()
-            .max(view.center_y.abs())
+            .max((view.center_y + view.center_y_low).abs())
             .max(julia_constant.0.abs())
             .max(julia_constant.1.abs())
             .max(1.0);
@@ -170,8 +169,14 @@ impl GpuCalculator {
         let mut params_bytes = Vec::with_capacity(48);
         push_u32(&mut params_bytes, width);
         push_u32(&mut params_bytes, height);
-        push_f32(&mut params_bytes, view.center_x as f32);
-        push_f32(&mut params_bytes, view.center_y as f32);
+        push_f32(
+            &mut params_bytes,
+            (view.center_x + view.center_x_low) as f32,
+        );
+        push_f32(
+            &mut params_bytes,
+            (view.center_y + view.center_y_low) as f32,
+        );
         push_f32(&mut params_bytes, view.scale as f32);
         push_f32(&mut params_bytes, julia_constant.0 as f32);
         push_f32(&mut params_bytes, julia_constant.1 as f32);
@@ -323,7 +328,9 @@ mod tests {
 
         let inside_view = ViewState {
             center_x: -0.45,
+            center_x_low: 0.0,
             center_y: 0.05,
+            center_y_low: 0.0,
             scale: 0.1,
         };
         let inside = calculator
@@ -333,7 +340,9 @@ mod tests {
 
         let outside_view = ViewState {
             center_x: 2.05,
+            center_x_low: 0.0,
             center_y: 0.05,
+            center_y_low: 0.0,
             scale: 0.1,
         };
         let outside = calculator
@@ -349,7 +358,9 @@ mod tests {
 
         let julia_view = ViewState {
             center_x: -0.05,
+            center_x_low: 0.0,
             center_y: 0.05,
+            center_y_low: 0.0,
             scale: 0.1,
         };
         let julia = calculator

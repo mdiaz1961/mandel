@@ -9,6 +9,7 @@ mod calculator;
 mod fractal_view;
 mod gpu_calculator;
 mod gpu_calculator_f64;
+mod gpu_perturbation_calculator;
 mod hybrid_calculator;
 mod palette;
 mod perturbation_calculator;

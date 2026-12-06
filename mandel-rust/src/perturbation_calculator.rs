@@ -75,20 +75,23 @@ impl PerturbationCalculator {
         generation: &AtomicU64,
         expected_generation: u64,
     ) -> Option<Vec<(DoubleDouble, DoubleDouble)>> {
-        let (initial_z_real, initial_z_imaginary, c_real, c_imaginary) = match spec.kind {
-            FractalKind::Mandelbrot => (0.0, 0.0, spec.view.center_x, spec.view.center_y),
+        let center_real = DoubleDouble::from_parts(spec.view.center_x, spec.view.center_x_low);
+        let center_imaginary = DoubleDouble::from_parts(spec.view.center_y, spec.view.center_y_low);
+        let (mut z_real, mut z_imaginary, c_real, c_imaginary) = match spec.kind {
+            FractalKind::Mandelbrot => (
+                DoubleDouble::from_f64(0.0),
+                DoubleDouble::from_f64(0.0),
+                center_real,
+                center_imaginary,
+            ),
             FractalKind::Julia => (
-                spec.view.center_x,
-                spec.view.center_y,
-                spec.julia_constant.0,
-                spec.julia_constant.1,
+                center_real,
+                center_imaginary,
+                DoubleDouble::from_f64(spec.julia_constant.0),
+                DoubleDouble::from_f64(spec.julia_constant.1),
             ),
         };
         let mut orbit = Vec::with_capacity(self.max_iterations as usize);
-        let mut z_real = DoubleDouble::from_f64(initial_z_real);
-        let mut z_imaginary = DoubleDouble::from_f64(initial_z_imaginary);
-        let c_real = DoubleDouble::from_f64(c_real);
-        let c_imaginary = DoubleDouble::from_f64(c_imaginary);
         for iteration in 0..self.max_iterations {
             if iteration % 256 == 0 && generation.load(Ordering::Relaxed) != expected_generation {
                 return None;
@@ -101,6 +104,21 @@ impl PerturbationCalculator {
             z_real = real_squared.subtract(imaginary_squared).add(c_real);
         }
         Some(orbit)
+    }
+
+    pub(crate) fn reference_orbit_for_gpu(
+        &self,
+        spec: CalculationSpec,
+        generation: &AtomicU64,
+        expected_generation: u64,
+    ) -> Option<Vec<[f64; 4]>> {
+        self.reference_orbit(spec, generation, expected_generation)
+            .map(|orbit| {
+                orbit
+                    .into_iter()
+                    .map(|(real, imaginary)| [real.high, real.low, imaginary.high, imaginary.low])
+                    .collect()
+            })
     }
 }
 
@@ -198,12 +216,14 @@ fn direct_iterations(
         FractalKind::Mandelbrot => (
             DoubleDouble::from_f64(0.0),
             DoubleDouble::from_f64(0.0),
-            DoubleDouble::from_f64(spec.view.center_x).add(offset_real),
-            DoubleDouble::from_f64(spec.view.center_y).add(offset_imaginary),
+            DoubleDouble::from_parts(spec.view.center_x, spec.view.center_x_low).add(offset_real),
+            DoubleDouble::from_parts(spec.view.center_y, spec.view.center_y_low)
+                .add(offset_imaginary),
         ),
         FractalKind::Julia => (
-            DoubleDouble::from_f64(spec.view.center_x).add(offset_real),
-            DoubleDouble::from_f64(spec.view.center_y).add(offset_imaginary),
+            DoubleDouble::from_parts(spec.view.center_x, spec.view.center_x_low).add(offset_real),
+            DoubleDouble::from_parts(spec.view.center_y, spec.view.center_y_low)
+                .add(offset_imaginary),
             DoubleDouble::from_f64(spec.julia_constant.0),
             DoubleDouble::from_f64(spec.julia_constant.1),
         ),
@@ -238,6 +258,10 @@ impl DoubleDouble {
             high: value,
             low: 0.0,
         }
+    }
+
+    fn from_parts(high: f64, low: f64) -> Self {
+        Self { high, low }
     }
 
     fn add(self, other: Self) -> Self {
@@ -287,6 +311,20 @@ fn pixel_offset(pixel: usize, dimension: usize, scale: f64) -> f64 {
     (pixel as f64 - dimension as f64 / 2.0) * scale
 }
 
+pub(crate) fn direct_pixel_iterations(
+    spec: CalculationSpec,
+    x: usize,
+    y: usize,
+    max_iterations: u32,
+) -> u32 {
+    direct_iterations(
+        spec,
+        DoubleDouble::from_f64(pixel_offset(x, spec.image_size[0], spec.view.scale)),
+        DoubleDouble::from_f64(pixel_offset(y, spec.image_size[1], spec.view.scale)),
+        max_iterations,
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -298,7 +336,9 @@ mod tests {
             image_size: [2, 2],
             view: ViewState {
                 center_x,
+                center_x_low: 0.0,
                 center_y: 0.0,
+                center_y_low: 0.0,
                 scale: 1e-30,
             },
             julia_constant: (0.0, 0.0),
@@ -339,11 +379,13 @@ mod tests {
     fn perturbation_keeps_pixel_offsets_below_coordinate_precision() {
         let view = ViewState {
             center_x: -0.5,
+            center_x_low: 0.0,
             center_y: 0.0,
+            center_y_low: 0.0,
             scale: 1e-30,
         };
         let offset = pixel_offset(1, 3, view.scale);
-        let center = DoubleDouble::from_f64(view.center_x);
+        let center = DoubleDouble::from_parts(view.center_x, view.center_x_low);
         let shifted_center = center.add(DoubleDouble::from_f64(offset));
         assert_eq!(view.center_x + offset, view.center_x);
         assert_ne!(offset, 0.0);

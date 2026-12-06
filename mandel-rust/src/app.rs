@@ -226,7 +226,9 @@ impl MandelbrotApp {
             self.start_animation(
                 ViewState {
                     center_x,
+                    center_x_low: 0.0,
                     center_y,
+                    center_y_low: 0.0,
                     scale,
                 },
                 Duration::from_secs(10),
@@ -242,12 +244,22 @@ impl MandelbrotApp {
         };
         let elapsed = animation.started.elapsed();
         let progress = (elapsed.as_secs_f64() / animation.duration.as_secs_f64()).clamp(0.0, 1.0);
-        let (center_x, center_y, scale) = if animation.pan_first {
+        let (center_x, center_y, center_x_low, center_y_low, scale) = if animation.pan_first {
             if progress < 0.1 {
                 let t = smooth_step(progress / 0.1);
                 (
                     lerp(animation.start.center_x, animation.target.center_x, t),
                     lerp(animation.start.center_y, animation.target.center_y, t),
+                    lerp(
+                        animation.start.center_x_low,
+                        animation.target.center_x_low,
+                        t,
+                    ),
+                    lerp(
+                        animation.start.center_y_low,
+                        animation.target.center_y_low,
+                        t,
+                    ),
                     animation.start.scale,
                 )
             } else {
@@ -259,6 +271,8 @@ impl MandelbrotApp {
                 (
                     animation.target.center_x,
                     animation.target.center_y,
+                    animation.target.center_x_low,
+                    animation.target.center_y_low,
                     (log_start + (log_end - log_start) * t).exp(),
                 )
             }
@@ -271,6 +285,8 @@ impl MandelbrotApp {
             (
                 animation.start.center_x,
                 animation.start.center_y,
+                animation.start.center_x_low,
+                animation.start.center_y_low,
                 (log_start + (log_end - log_start) * t).exp(),
             )
         } else {
@@ -278,12 +294,24 @@ impl MandelbrotApp {
             (
                 lerp(animation.start.center_x, animation.target.center_x, t),
                 lerp(animation.start.center_y, animation.target.center_y, t),
+                lerp(
+                    animation.start.center_x_low,
+                    animation.target.center_x_low,
+                    t,
+                ),
+                lerp(
+                    animation.start.center_y_low,
+                    animation.target.center_y_low,
+                    t,
+                ),
                 animation.target.scale,
             )
         };
         self.mandelbrot.state = ViewState {
             center_x,
+            center_x_low,
             center_y,
+            center_y_low,
             scale,
         };
 
@@ -337,6 +365,7 @@ impl MandelbrotApp {
                     let mut selected = None;
                     for backend in [
                         CalculatorBackend::Hybrid,
+                        CalculatorBackend::GpuPerturbation,
                         CalculatorBackend::Gpu64,
                         CalculatorBackend::Gpu,
                         CalculatorBackend::Cpu,
@@ -487,9 +516,10 @@ impl MandelbrotApp {
             let (dx, dy) = if view.pan_preview {
                 (view.pan_preview_offset.x, view.pan_preview_offset.y)
             } else {
+                let (center_dx, center_dy) = rendered_view.center_delta_from(view.state);
                 (
-                    ((rendered_view.center_x - view.state.center_x) / view.state.scale) as f32,
-                    ((rendered_view.center_y - view.state.center_y) / view.state.scale) as f32,
+                    (center_dx / view.state.scale) as f32,
+                    (center_dy / view.state.scale) as f32,
                 )
             };
             let image_size = rect.size() * ratio;

@@ -31,7 +31,8 @@ cd mandel-rust
 cargo run --release
 ```
 
-Consulta `mandel-rust/README.md` para los motores de calculo y controles.
+Consulta `mandel-rust/README.md` para los motores de calculo y controles, y
+`mandel-rust/DOCUMENTACION.md` para la explicacion tecnica completa.
 
 ## Controles
 

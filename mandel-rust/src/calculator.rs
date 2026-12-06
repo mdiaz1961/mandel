@@ -18,6 +18,8 @@ pub(crate) enum CalculatorBackend {
     Gpu,
     /// Solicita un shader GPU f64 y cae solo a CPU f64 si no esta disponible.
     Gpu64,
+    /// Calcula perturbaciones en un shader GPU f64.
+    GpuPerturbation,
     /// Reparte filas entre el calculador GPU f64 y el calculador CPU.
     Hybrid,
     /// Calcula Mandelbrot y Julia por perturbacion en la CPU.
@@ -31,6 +33,7 @@ impl CalculatorBackend {
             Self::Cpu => "CPU",
             Self::Gpu => "GPU f32",
             Self::Gpu64 => "GPU f64",
+            Self::GpuPerturbation => "GPU perturbacion",
             Self::Hybrid => "Hibrido",
             Self::Perturbation => "Perturbacion (CPU)",
         }
@@ -79,11 +82,13 @@ impl CpuCalculator {
                     return;
                 }
                 let y = first_row + local_y;
-                let imaginary =
-                    spec.view.center_y + (y as f64 - height as f64 / 2.0) * spec.view.scale;
+                let imaginary = spec.view.center_y
+                    + spec.view.center_y_low
+                    + (y as f64 - height as f64 / 2.0) * spec.view.scale;
                 for (x, pixel) in row.iter_mut().enumerate() {
-                    let real =
-                        spec.view.center_x + (x as f64 - width as f64 / 2.0) * spec.view.scale;
+                    let real = spec.view.center_x
+                        + spec.view.center_x_low
+                        + (x as f64 - width as f64 / 2.0) * spec.view.scale;
                     *pixel = match spec.kind {
                         FractalKind::Mandelbrot => {
                             escape_iterations(0.0, 0.0, real, imaginary, max_iterations)

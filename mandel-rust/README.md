@@ -17,6 +17,8 @@ separar la interfaz de usuario de las matematicas y el renderizado.
 - `src/gpu_calculator.rs`: compute shader wgpu f32 y transferencia de resultados.
 - `src/gpu_calculator_f64.rs`: calculador wgpu f64 estricto, disponible solo si
   el adaptador Vulkan anuncia `SHADER_F64`; puede procesar bloques de filas.
+- `src/gpu_perturbation_calculator.rs`: calcula perturbaciones por pixel en un
+  shader GPU f64 y usa una orbita double-double de referencia.
 - `src/hybrid_calculator.rs`: calculador que procesa filas simultaneamente en
   GPU f64 y CPU, con un reparto predeterminado de 60% GPU y 40% CPU.
 - `src/perturbation_calculator.rs`: calculador CPU de Mandelbrot y Julia por
@@ -28,8 +30,10 @@ separar la interfaz de usuario de las matematicas y el renderizado.
 - `src/animation.rs`: interpolaciones de las vistas y formato de coordenadas y
   nivel de zoom.
 
-El menu **Motor** permite elegir CPU, GPU f32, GPU f64, Hibrido o
-Perturbacion (CPU). El menu **Iteraciones** de la barra siempre esta visible y
+El menu **Motor** permite elegir CPU, GPU f32, GPU f64, GPU perturbacion,
+Hibrido o Perturbacion (CPU). GPU perturbacion requiere Vulkan con
+`SHADER_F64`; si no esta disponible, utiliza perturbacion CPU e informa el
+fallback. El menu **Iteraciones** de la barra siempre esta visible y
 permite ajustar el maximo usado por todos los motores entre 1 y 100.000.
 El render espera 250 ms desde el ultimo cambio para evitar recalcular mientras
 se sigue ajustando el valor.
@@ -54,9 +58,13 @@ dependen del hardware y del driver.
 
 El recorrido de un render es: `app` toma una copia del estado de vista y crea
 una tarea; `renderer` selecciona `gpu_calculator` o el calculo CPU de
-`calculator`, `gpu_calculator_f64`, `hybrid_calculator` o
-`perturbation_calculator`, y `palette` colorea las iteraciones; al terminar,
-`app` recibe la imagen y la muestra en el panel correspondiente.
+`calculator`, `gpu_calculator_f64`, `gpu_perturbation_calculator`,
+`hybrid_calculator` o `perturbation_calculator`, y `palette` colorea las
+iteraciones; al terminar, `app` recibe la imagen y la muestra en el panel
+correspondiente.
+
+Para una explicacion detallada de las matematicas, los motores y el flujo de
+renderizado, consulta [DOCUMENTACION.md](DOCUMENTACION.md).
 
 ## Ejecutar
 

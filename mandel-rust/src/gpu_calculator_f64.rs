@@ -208,8 +208,14 @@ impl GpuCalculatorF64 {
         push_u32(&mut params_bytes, height);
         push_u32(&mut params_bytes, first_row);
         push_u32(&mut params_bytes, region_height);
-        push_f64(&mut params_bytes, spec.view.center_x);
-        push_f64(&mut params_bytes, spec.view.center_y);
+        push_f64(
+            &mut params_bytes,
+            spec.view.center_x + spec.view.center_x_low,
+        );
+        push_f64(
+            &mut params_bytes,
+            spec.view.center_y + spec.view.center_y_low,
+        );
         push_f64(&mut params_bytes, spec.view.scale);
         push_f64(&mut params_bytes, spec.julia_constant.0);
         push_f64(&mut params_bytes, spec.julia_constant.1);
@@ -340,7 +346,9 @@ mod tests {
 
         let view = ViewState {
             center_x: -0.45,
+            center_x_low: 0.0,
             center_y: 0.05,
+            center_y_low: 0.0,
             scale: 0.1,
         };
         let inside = calculator

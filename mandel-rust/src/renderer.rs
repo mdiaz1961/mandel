@@ -7,6 +7,9 @@ use crate::{
     fractal_view::FractalKind,
     gpu_calculator::{adapter_name, gpu_calculator},
     gpu_calculator_f64::{adapter_name as adapter_name_f64, gpu_calculator_f64},
+    gpu_perturbation_calculator::{
+        adapter_name as perturbation_adapter_name, gpu_perturbation_calculator,
+    },
     hybrid_calculator::HybridCalculator,
     palette::Palette,
     perturbation_calculator::PerturbationCalculator,
@@ -129,6 +132,34 @@ pub(crate) fn render_pixels(request: RenderRequest) -> Result<Option<(Vec<u8>, S
                 format!("CPU f64 fallback: {reason}"),
             )?,
         },
+        CalculatorBackend::GpuPerturbation => match gpu_perturbation_calculator() {
+            Ok(calculator) => {
+                match calculator.compute(spec, max_iterations, generation, expected_generation) {
+                    Ok(Some(iterations)) => Some((
+                        iterations,
+                        format!(
+                            "GPU perturbacion f64 ({})",
+                            perturbation_adapter_name(calculator)
+                        ),
+                    )),
+                    Ok(None) => None,
+                    Err(reason) => cpu_perturbation_result(
+                        spec,
+                        max_iterations,
+                        generation,
+                        expected_generation,
+                        format!("CPU perturbacion fallback: {reason}"),
+                    )?,
+                }
+            }
+            Err(reason) => cpu_perturbation_result(
+                spec,
+                max_iterations,
+                generation,
+                expected_generation,
+                format!("CPU perturbacion fallback: {reason}"),
+            )?,
+        },
         CalculatorBackend::Hybrid => {
             let hybrid = HybridCalculator::default();
             match gpu_calculator_f64() {
@@ -202,6 +233,20 @@ fn cpu_result(
 ) -> Result<Option<(Vec<u32>, String)>, String> {
     let Some(iterations) = render_cpu(spec, max_iterations, generation, expected_generation)?
     else {
+        return Ok(None);
+    };
+    Ok(Some((iterations, status)))
+}
+
+fn cpu_perturbation_result(
+    spec: CalculationSpec,
+    max_iterations: u32,
+    generation: &AtomicU64,
+    expected_generation: u64,
+    status: String,
+) -> Result<Option<(Vec<u32>, String)>, String> {
+    let calculator = PerturbationCalculator::new(max_iterations)?;
+    let Some(iterations) = calculator.compute(spec, generation, expected_generation)? else {
         return Ok(None);
     };
     Ok(Some((iterations, status)))
